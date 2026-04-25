@@ -1,0 +1,222 @@
+{% extends 'Dashboard/base.html' %}
+
+{% block content %}
+<style>
+    
+    :root {
+        --bg-main: #0B1121;
+        --bg-card: #151C2C;
+        --bg-item: #1A2235;
+        --border-color: #2A3449;
+        --text-primary: #F3F4F6;
+        --text-secondary: #9CA3AF;
+        
+        /* Colores de severidad */
+        --color-critical: #EF4444; /* Rojo */
+        --color-high: #F97316;    /* Naranja */
+        --color-medium: #EAB308;  /* Amarillo/Ámbar */
+        --color-low: #3B82F6;     /* Azul claro */
+    }
+
+    body {
+        background-color: var(--bg-main);
+        color: var(--text-primary);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        margin: 0;
+        padding: 2rem;
+    }
+
+    .dashboard-header h1 {
+        font-size: 2rem;
+        margin-bottom: 0.2rem;
+    }
+
+    .dashboard-header p {
+        color: var(--text-secondary);
+        margin-top: 0;
+        margin-bottom: 2rem;
+    }
+
+    .panel {
+        background-color: var(--bg-card);
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
+        padding: 1.5rem;
+    }
+
+    .panel-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 1.5rem;
+    }
+
+    .panel-header h2 {
+        font-size: 1.25rem;
+        margin: 0;
+    }
+
+    .panel-header p {
+        color: var(--text-secondary);
+        font-size: 0.9rem;
+        margin: 0;
+    }
+
+    .select-filter {
+        background-color: var(--bg-item);
+        color: var(--text-primary);
+        border: 1px solid var(--border-color);
+        padding: 0.5rem 1rem;
+        border-radius: 6px;
+        outline: none;
+    }
+
+    .cve-list {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+    }
+
+    .cve-item {
+        background-color: var(--bg-item);
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
+        padding: 1.25rem;
+        transition: border-color 0.2s;
+    }
+
+    .cve-item:hover {
+        border-color: #4B5563;
+    }
+
+    .cve-meta {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        margin-bottom: 0.75rem;
+        font-size: 0.875rem;
+    }
+
+    .badge {
+        padding: 0.15rem 0.5rem;
+        border-radius: 4px;
+        font-weight: bold;
+        font-size: 0.75rem;
+        text-transform: uppercase;
+    }
+
+    .badge.critical { background-color: var(--color-critical); color: white; }
+    .badge.high { background-color: var(--color-high); color: white; }
+    
+    .score.critical { color: var(--color-critical); font-weight: bold; font-size: 1.1rem; }
+    .score.high { color: var(--color-high); font-weight: bold; font-size: 1.1rem; }
+
+    .badge.medium { background-color: var(--color-medium); color: #111827; }
+    .score.medium { color: var(--color-medium); font-weight: bold; font-size: 1.1rem; }
+
+    .badge.low { background-color: var(--color-low); color: white; }
+    .score.low { color: var(--color-low); font-weight: bold; font-size: 1.1rem; }
+
+    .cve-id { color: var(--text-secondary); }
+    
+    .cve-date { 
+        margin-left: auto; /* Empuja la fecha a la derecha */
+        color: var(--text-secondary); 
+    }
+
+    .cve-title {
+        margin: 0 0 0.5rem 0;
+        font-size: 1.1rem;
+    }
+
+    .cve-desc {
+        color: var(--text-secondary);
+        margin: 0;
+        font-size: 0.9rem;
+        line-height: 1.4;
+    }
+/* Estilos para los enlaces del CVE */
+    .cve-title a {
+        color: var(--text-primary);
+        text-decoration: none;
+        transition: color 0.2s;
+    }
+
+    .cve-title a:hover {
+        color: #60A5FA; /* Un tono azul claro al pasar el ratón */
+        text-decoration: underline;
+    }
+
+    .cve-link-btn {
+        display: inline-flex;
+        align-items: center;
+        margin-top: 1rem;
+        font-size: 0.85rem;
+        color: var(--text-secondary);
+        text-decoration: none;
+        border: 1px solid var(--border-color);
+        padding: 0.4rem 0.8rem;
+        border-radius: 6px;
+        transition: all 0.2s;
+        width: max-content;
+    }
+
+    .cve-link-btn:hover {
+        background-color: #374151; /* Gris un poco más claro */
+        color: white;
+        border-color: #6B7280;
+    }
+
+</style>
+
+<div class="dashboard-header">
+    <h1>Dashboard de Seguridad</h1>
+    <p>CVEs recientes y métricas de seguridad</p>
+</div>
+
+<div class="panel">
+    <div class="panel-header">
+        <div>
+            <h2>CVEs Recientes de Mayor Criticidad</h2>
+            <p>Últimas vulnerabilidades reportadas</p>
+        </div>
+        <form method="GET" action="">
+            <select name="orden" class="select-filter" onchange="this.form.submit()">
+                <option value="fecha_desc" {% if orden_actual == 'fecha_desc' %}selected{% endif %}>Más Recientes</option>
+                <option value="fecha_asc" {% if orden_actual == 'fecha_asc' %}selected{% endif %}>Menos Recientes</option>
+                <option value="score_desc" {% if orden_actual == 'score_desc' %}selected{% endif %}>Mayor Criticidad</option>
+                <option value="score_asc" {% if orden_actual == 'score_asc' %}selected{% endif %}>Menor Criticidad</option>
+            </select>
+        </form>
+    </div>
+    
+
+    <div class="cve-list">
+        {% for cve in vulnerabilidades %}
+            <div class="cve-item">
+                <div class="cve-meta">
+                    <span class="badge {{ cve.severidad|lower }}">{{ cve.severidad }}</span>
+                    <span class="cve-id">{{ cve.id_cve }}</span>
+                    <span class="score {{ cve.severidad|lower }}">{{ cve.score }}</span>
+                    <span class="cve-date">{{ cve.fecha }}</span>
+                </div>
+                <h3 class="cve-title">
+                    <a href="https://nvd.nist.gov/vuln/detail/{{ cve.id_cve }}" target="_blank" rel="noopener noreferrer">
+                        {{ cve.titulo }}
+                    </a>
+                </h3>
+                
+                <p class="cve-desc">{{ cve.descripcion }}</p>
+                
+                <a href="https://nvd.nist.gov/vuln/detail/{{ cve.id_cve }}" target="_blank" rel="noopener noreferrer" class="cve-link-btn">
+                    Ver detalles en NVD ↗
+                </a>
+            </div>
+        {% empty %}
+            <div class="cve-item">
+                <p class="cve-desc">No se encontraron vulnerabilidades o hubo un error al conectar con la API.</p>
+            </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}
