@@ -5,11 +5,13 @@ from datetime import datetime, timedelta, timezone #Para calcular la fecha de ha
 from django.shortcuts import render
 from django.http import JsonResponse #Para debuggear lo que obtenemos de la API
 from Ciberseguridad import settings
+from django.contrib.auth.decorators import login_required
 
 # Create your views here.
 
 # Aquí creamos un método al que se le pasa el objeto request (Uno que genera django cada vez que se hace petición a la página)
 
+@login_required
 
 def index(request):
 

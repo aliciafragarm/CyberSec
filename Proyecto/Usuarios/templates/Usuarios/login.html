@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>CyberSec - Iniciar Sesión</title>
+    <style>
+        /* Estilos generales */
+        body {
+            background-color: #0b1120;
+            color: #ffffff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+
+        /* Logo y título */
+        .header { text-align: center; margin-bottom: 30px; }
+        .logo-text { font-size: 24px; font-weight: bold; margin-bottom: 5px; }
+
+        /* Contenedor del formulario */
+        .login-box {
+            background-color: #111827;
+            padding: 40px;
+            border-radius: 12px;
+            width: 100%;
+            max-width: 400px;
+            border: 1px solid #1f2937;
+        }
+
+        h2 { margin-top: 0; font-size: 20px; }
+        p { color: #9ca3af; margin-bottom: 25px; }
+
+        /* Inputs y Labels */
+        label { display: block; font-size: 14px; margin-bottom: 8px; color: #d1d5db; }
+        input {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 20px;
+            background-color: #1f2937;
+            border: 1px solid #374151;
+            border-radius: 6px;
+            color: white;
+            box-sizing: border-box; /* Importante para padding */
+        }
+
+        /* Botón */
+        button {
+            width: 100%;
+            padding: 12px;
+            background-color: #2563eb;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        button:hover { background-color: #1d4ed8; }
+
+        /* Pie de página */
+        .footer { margin-top: 25px; font-size: 14px; color: #6b7280; }
+        a { color: #3b82f6; text-decoration: none; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <div class="logo-text">🛡️ CyberSec</div>
+        <div style="color: #6b7280;">Security Platform</div>
+    </div>
+
+    <div class="login-box">
+        <h2>Iniciar Sesión</h2>
+        <p>Accede a tu cuenta de seguridad</p>
+        
+        <form method="post">
+            {% csrf_token %}
+    
+            {% if form.errors %}
+                <p style="color: #ef4444; font-size: 14px; text-align: center;">
+                    Usuario o contraseña incorrectos.
+                </p>
+            {% endif %}
+
+            <label>Nombre de Usuario</label>
+            {{ form.username }}
+    
+            <label>Contraseña</label>
+            {{ form.password }}
+    
+            <button type="submit">Iniciar Sesión</button>
+        </form>
+
+        <div style="margin-top: 20px; text-align: center;">
+            ¿No tienes una cuenta? <a href="#">Regístrate aquí</a>
+        </div>
+    </div>
+
+    <div class="footer">
+        Al iniciar sesión, aceptas nuestros <a href="#">Términos de Servicio</a> y <a href="#">Política de Privacidad</a>
+    </div>
+
+</body>
+</html>
