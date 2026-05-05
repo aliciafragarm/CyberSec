@@ -23,6 +23,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 # Usamos os.getenv() para leer la API key desde variable de entorno de .env
 NVD_API_KEY = os.getenv("NVD_API_KEY")
+AbuseIPDB_KEY = os.getenv("AbuseIPDB_KEY") 
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/4.2/howto/deployment/checklist/
@@ -47,6 +48,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'Dashboard', 
     'Usuarios',
+    'Escaneo_IPs',
 ]
 
 MIDDLEWARE = [

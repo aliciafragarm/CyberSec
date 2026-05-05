@@ -111,12 +111,9 @@ def index(request):
         else:
             lista_cves_ordenada = []
 
-        
-        ##return JsonResponse(lista_cves_ordenada, safe=False)# Si quieres ver el JSON ordenado en tu navegador para comprobar:
 
-
-        # Cuando ya confirmes que funciona, borras el JsonResponse y descomentas esto:
-        context = {'vulnerabilidades': lista_cves_ordenada}
+        context = {
+            'vulnerabilidades': lista_cves_ordenada        }
         return render(request, "Dashboard/index.html", context)
 
     except Exception as e:

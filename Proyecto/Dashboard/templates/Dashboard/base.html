@@ -18,8 +18,15 @@
         </h1>
         
         <nav class="space-y-4">
-            <a href="#" class="block p-3 rounded-lg hover:bg-slate-700">Dashboard</a>
-            <a href="#" class="block p-3 rounded-lg bg-blue-600 text-white shadow-lg">Escáner de IP</a>
+            <a href="{% url 'Dashboard:dashboard' %}" 
+                class="block p-3 rounded-lg transition-colors {% if request.resolver_match.view_name == 'Dashboard:dashboard' %}bg-blue-600 text-white shadow-lg{% else %}hover:bg-slate-700{% endif %}">
+                Dashboard
+            </a>
+                
+            <a href="{% url 'Escaneo_IPs:escaner_ip' %}" 
+                class="block p-3 rounded-lg transition-colors {% if request.resolver_match.view_name == 'Escaneo_IPs:escaner_ip' %}bg-blue-600 text-white shadow-lg{% else %}hover:bg-slate-700{% endif %}">
+                Escáner de IP
+            </a>
             <a href="#" class="block p-3 rounded-lg hover:bg-slate-700">Archivos & URLs</a>
             <a href="#" class="block p-3 rounded-lg hover:bg-slate-700">Verificar Contraseña</a>
         </nav>
