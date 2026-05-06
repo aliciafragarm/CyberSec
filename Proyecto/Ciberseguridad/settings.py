@@ -139,3 +139,7 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 LOGIN_REDIRECT_URL = "Dashboard:dashboard"
 
 LOGIN_URL = "usuarios:login"
+
+#Para redireccionar tras logout
+
+LOGOUT_REDIRECT_URL = "usuarios:login"

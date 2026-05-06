@@ -7,6 +7,121 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
         body { background-color: #0f172a; } /* Fondo muy oscuro global */
+        
+        /* --- Estilos para el Perfil de Usuario en el Sidebar --- */
+        .user-profile-container {
+            margin-top: auto; /* Empuja este bloque al final del sidebar */
+            padding-top: 1rem;
+            border-top: 1px solid #334155; /* slate-700 para que coincida con tu borde */
+            position: relative; /* Importante para que el menú flote encima */
+        }
+
+        .user-profile {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+            padding: 0.5rem;
+            border-radius: 8px;
+            transition: background 0.2s;
+        }
+
+        .user-profile:hover {
+            background-color: #334155; /* slate-700 */
+        }
+
+        .user-avatar {
+            width: 36px;
+            height: 36px;
+            background-color: #3b82f6; /* bg-blue-500 de Tailwind */
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        /* SVG del usuario para que se adapte al tamaño */
+        .user-avatar svg {
+            width: 20px;
+            height: 20px;
+        }
+
+        .user-info {
+            display: flex;
+            flex-direction: column;
+            flex-grow: 1;
+            overflow: hidden;
+        }
+
+        .user-name {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #f8fafc;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .user-email {
+            font-size: 0.75rem;
+            color: #94a3b8;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .user-chevron {
+            color: #94a3b8;
+            font-size: 0.7rem;
+            transition: transform 0.2s;
+        }
+
+        /* --- Estilos del Menú Desplegable --- */
+        .user-dropdown {
+            display: none; 
+            position: absolute;
+            bottom: 100%; 
+            left: 0; /* Ajustado para alinear bien con el borde */
+            right: 0;
+            background-color: #1e293b; /* Color del sidebar */
+            border: 1px solid #334155;
+            border-radius: 8px;
+            margin-bottom: 0.5rem;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+            z-index: 100;
+            overflow: hidden;
+        }
+
+        .user-dropdown.show {
+            display: block;
+        }
+
+        .logout-form {
+            margin: 0;
+            padding: 0;
+        }
+
+        .logout-btn {
+            width: 100%;
+            text-align: left;
+            background: none;
+            border: none;
+            padding: 0.75rem 1rem;
+            color: #EF4444; 
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: background 0.2s;
+            font-family: inherit;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .logout-btn:hover {
+            background-color: rgba(239, 68, 68, 0.1); 
+        }
     </style>
 </head>
 <body class="flex h-screen text-white">
@@ -30,6 +145,64 @@
             <a href="#" class="block p-3 rounded-lg hover:bg-slate-700">Archivos & URLs</a>
             <a href="#" class="block p-3 rounded-lg hover:bg-slate-700">Verificar Contraseña</a>
         </nav>
+
+        <div class="user-profile-container mt-auto">
+            <!-- Menú Desplegable (Cerrar Sesión) -->
+            <div class="user-dropdown" id="userMenu">
+                <form method="POST" action="{% url 'usuarios:logout' %}" class="logout-form">
+                    {% csrf_token %}
+                    <button type="submit" class="logout-btn">
+                        <!-- Icono de salida SVG -->
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15M12 9l-3 3m0 0l3 3m-3-3h12.75" />
+                        </svg>
+                        Cerrar Sesión
+                    </button>
+                </form>
+            </div>
+
+            <!-- Información del Usuario -->
+            <div class="user-profile" onclick="toggleUserMenu()">
+                <div class="user-avatar">
+                    <!-- Icono de Usuario Genérico (SVG) -->
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+                        <path fill-rule="evenodd" d="M7.5 6a4.5 4.5 0 119 0 4.5 4.5 0 01-9 0zM3.751 20.105a8.25 8.25 0 0116.498 0 .75.75 0 01-.437.695A18.683 18.683 0 0112 22.5c-2.786 0-5.433-.608-7.812-1.7a.75.75 0 01-.437-.695z" clip-rule="evenodd" />
+                    </svg>
+                </div>
+                <div class="user-info">
+                    <span class="user-name">{{ request.user.username }}</span>
+                    <span class="user-email">{{ request.user.email|default:"Sin correo registrado" }}</span>
+                </div>
+                <div class="user-chevron" id="chevronIcon">
+                    ▼
+                </div>
+            </div>
+        </div>
+
+        <!-- Script para hacer funcionar el menú -->
+        <script>
+            function toggleUserMenu() {
+                const menu = document.getElementById('userMenu');
+                const chevron = document.getElementById('chevronIcon');
+                
+                menu.classList.toggle('show');
+                
+                // Girar la flechita cuando el menú está abierto
+                if (menu.classList.contains('show')) {
+                    chevron.style.transform = 'rotate(180deg)';
+                } else {
+                    chevron.style.transform = 'rotate(0deg)';
+                }
+            }
+
+            // Cerrar el menú si el usuario hace clic en otra parte de la pantalla
+            window.addEventListener('click', function(e) {
+                if (!document.querySelector('.user-profile-container').contains(e.target)) {
+                    document.getElementById('userMenu').classList.remove('show');
+                    document.getElementById('chevronIcon').style.transform = 'rotate(0deg)';
+                }
+            });
+        </script>
     </aside>
 
     <main class="flex-1 p-10 overflow-y-auto">

@@ -12,4 +12,5 @@ urlpatterns = [
         next_page='Dashboard:dashboard',
     ), name='login'),
     path('registro/', views.registro_view, name='registro'),
+    path('logout/', auth_views.LogoutView.as_view(), name='logout'), #Funcion de django que hace el logout de forma segura sin implementación de vista
 ]
