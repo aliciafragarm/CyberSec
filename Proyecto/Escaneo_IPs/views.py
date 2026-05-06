@@ -4,6 +4,13 @@ import pandas as pd
 import requests
 import nmap3
 from Ciberseguridad import settings
+from django.contrib.auth.decorators import login_required
+from django.utils import timezone #Para manejar el tiempo
+from datetime import timedelta    #Para calcular hace cuánto se escaneó
+from .models import HistorialEscaneo #Importamos el modelo de la BBDD
+import socket #Para resolver dominio (si el usuario introduce uno en vez de IP)
+
+@login_required
 
 def escaner_view(request):
     if request.method == "POST":
@@ -12,15 +19,59 @@ def escaner_view(request):
         # --- ESCANEO INDIVIDUAL ---
         if tipo_formulario == "individual":
             objetivo = request.POST.get("ip_objetivo")
+            # Si el objetivo es un dominio, lo resolvemos a una IP
+            try:
+                objetivo = socket.gethostbyname(objetivo)
+                
+            except socket.gaierror:
+                # Si falla, significa que el usuario escribió algo que no existe
+                return JsonResponse({
+                    'status': 'error', 
+                    'mensaje': f'El objetivo "{objetivo}" no es una IP válida ni un dominio real.'
+                })
+
             tipo_escaneo = request.POST.get("scan_type")
             timing = request.POST.get("timing")
-            
+
             # Lógica de puertos
             puertos_seleccionados = request.POST.get("ports")
             if puertos_seleccionados == "custom":
                 puertos_finales = request.POST.get("puertos_manuales")
             else:
                 puertos_finales = puertos_seleccionados
+
+            print(f"Recibido escaneo para {objetivo} con tipo {tipo_escaneo}, timing {timing} y puertos {puertos_finales}")
+            
+            # Buscamos si existe un escaneo de esa IP en las últimas 2 horas
+            hace_2_horas = timezone.now() - timedelta(hours=2)
+            escaneo_previo = HistorialEscaneo.objects.filter(
+                direccion_ip=objetivo,
+                fecha_escaneo__gte=hace_2_horas,    #el __gte que se le añade a la fecha significa greater than or equal
+                tipo_escaneo=tipo_escaneo,
+                puertos_escaneados=puertos_finales
+            ).first()
+            print(f"Buscando escaneo previo para {objetivo} desde {hace_2_horas}. Encontrado: {escaneo_previo is not None}")
+            if escaneo_previo:
+                print("Usando datos de otro escaneo reciente para misma IP")
+                # Para que le aparezca en su panel de "Mi Actividad" se le guarda a el también
+                if escaneo_previo.usuario != request.user:
+                    HistorialEscaneo.objects.create(
+                        usuario=request.user,
+                        direccion_ip=escaneo_previo.direccion_ip,
+                        dominio=escaneo_previo.dominio,
+                        nivel_riesgo=escaneo_previo.nivel_riesgo,
+                        tipo_escaneo=escaneo_previo.tipo_escaneo,
+                        puertos_escaneados=escaneo_previo.puertos_escaneados,
+                        resultados_brutos=escaneo_previo.resultados_brutos
+                    )
+
+                return JsonResponse({
+                    'status': 'success', 
+                    'datos': escaneo_previo.resultados_brutos, 
+                    'cached': True # Opcional: Para que el Frontend sepa que fue rapidísimo
+                })
+
+            
 
             try:
                 # 1. Construir comando nmap
@@ -136,6 +187,7 @@ def escaner_view(request):
                         if respuesta_abuse.status_code == 200:
                             info_abuse = respuesta_abuse.json()['data']
                             
+                            dominio_detectado = info_abuse.get('domain', '')
                             datos_reputacion['origen'] = info_abuse.get('countryCode', 'Desconocido')
                             
                             if not datos_reputacion['origen']: 
@@ -162,6 +214,29 @@ def escaner_view(request):
                         'estadisticas': estadisticas_estados
                     }
 
+                    score = datos_reputacion['puntuacion']
+                    if score == 0:
+                        nivel_riesgo_calculado = 'SEGURO'
+                    elif score <= 25:
+                        nivel_riesgo_calculado = 'BAJO'
+                    elif score <= 50:
+                        nivel_riesgo_calculado = 'MEDIO'
+                    elif score <= 80:
+                        nivel_riesgo_calculado = 'ALTO'
+                    else:
+                        nivel_riesgo_calculado = 'CRITICO'
+                        
+                    HistorialEscaneo.objects.create(
+                        usuario=request.user,
+                        direccion_ip=host_ip,
+                        dominio=dominio_detectado,
+                        nivel_riesgo=nivel_riesgo_calculado,
+                        resultados_brutos=datos_escaneo,
+                        tipo_escaneo=tipo_escaneo,
+                        puertos_escaneados=puertos_finales
+                    )
+
+
                     return JsonResponse({'status': 'success', 'datos': datos_escaneo})
                 else:
                     return JsonResponse({'status': 'error', 'mensaje': f'No se pudo alcanzar el objetivo {objetivo}. Puede que esté apagado o bloqueando pings.'})
@@ -178,3 +253,13 @@ def escaner_view(request):
 
     # Si es una petición GET normal (primera visita)
     return render(request, "Escaneo_IPs/escaner.html")
+
+
+def historial_escaneos_view(request):
+    # Obtenemos todos los escaneos del usuario actual, ordenados por fecha (más recientes primero)
+    # Gracias al related_name que pusimos en el modelo, podemos usar escaneos_realizados
+    escaneos = request.user.escaneos_realizados.all()
+    
+    return render(request, 'Escaneo_IPs/historial_escaneos.html', {
+        'escaneos': escaneos
+    })

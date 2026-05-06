@@ -4,9 +4,25 @@
 <!-- Importamos Chart.js para que funcione la gráfica circular -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
-<div class="dashboard-header mb-8">
-    <h1 class="text-3xl font-bold mb-2">Escáner de IP</h1>
-    <p class="text-slate-400">Analiza direcciones IP individuales o rangos completos usando Nmap.</p>
+<div class="dashboard-header mb-8 flex justify-between items-center">
+    
+    <!-- Textos a la izquierda -->
+    <div>
+        <h1 class="text-3xl font-bold mb-2">Escáner de IP</h1>
+        <p class="text-slate-400">Analiza direcciones IP individuales o rangos completos usando Nmap.</p>
+    </div>
+
+    <!-- Botón a la derecha -->
+    <div>
+        
+        <a href="{% url 'Escaneo_IPs:historial_escaneos' %}" class="flex items-center gap-2 px-5 py-2.5 bg-[#151C2C] hover:bg-[#2A3449] text-white border border-[#2A3449] rounded-lg transition-all text-sm font-bold shadow-lg group">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-blue-500 group-hover:text-blue-400 transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            Mis Escaneos
+        </a>
+    </div>
+    
 </div>
 
 <!-- PANEL DE CONTROL (Formularios) -->
