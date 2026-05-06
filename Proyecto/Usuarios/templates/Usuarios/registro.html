@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Registro - CyberSec</title>
+    <style>
+        body {
+            background-color: #0d1117; /* Fondo oscuro principal */
+            color: #e6edf3;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+        .header h1 {
+            font-size: 1.75rem;
+            color: #ffffff;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+        .header p {
+            color: #7d8590;
+            margin: 5px 0 0;
+            font-size: 1rem;
+        }
+        .card {
+            background-color: #161b22; /* Fondo de la tarjeta */
+            border: 1px solid #30363d;
+            border-radius: 12px;
+            padding: 2.5rem;
+            width: 100%;
+            max-width: 400px;
+            box-sizing: border-box;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+        }
+        .card h2 {
+            color: #ffffff;
+            margin-top: 0;
+            margin-bottom: 0.5rem;
+            font-size: 1.5rem;
+        }
+        .card p.subtitle {
+            color: #7d8590;
+            font-size: 0.95rem;
+            margin-bottom: 2rem;
+        }
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+        .form-group label {
+            display: block;
+            color: #c9d1d9;
+            font-size: 0.9rem;
+            margin-bottom: 0.5rem;
+        }
+        /* Estilos aplicados a los inputs generados por Django */
+        .form-group input {
+            width: 100%;
+            padding: 0.75rem;
+            background-color: #0d1117;
+            border: 1px solid #30363d;
+            border-radius: 6px;
+            color: #ffffff;
+            font-size: 1rem;
+            box-sizing: border-box;
+            transition: border-color 0.2s;
+        }
+        .form-group input:focus {
+            outline: none;
+            border-color: #2f81f7;
+        }
+        .btn {
+            width: 100%;
+            background-color: #2f81f7; /* Azul CyberSec */
+            color: white;
+            padding: 0.75rem;
+            border: none;
+            border-radius: 6px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 1rem;
+            transition: background-color 0.2s;
+        }
+        .btn:hover {
+            background-color: #1f6feb;
+        }
+        .footer-links {
+            text-align: center;
+            margin-top: 1.5rem;
+            font-size: 0.95rem;
+            color: #e6edf3;
+        }
+        .footer-links a {
+            color: #2f81f7;
+            text-decoration: none;
+        }
+        .footer-links a:hover {
+            text-decoration: underline;
+        }
+        .terms {
+            margin-top: 2rem;
+            font-size: 0.85rem;
+            color: #7d8590;
+            text-align: center;
+        }
+        .terms a {
+            color: #2f81f7;
+            text-decoration: none;
+        }
+        /* Estilos para los textos de ayuda y errores de Django */
+        .helptext {
+            font-size: 0.75rem;
+            color: #7d8590;
+            display: block;
+            margin-top: 5px;
+        }
+        .errorlist {
+            color: #f85149; /* Rojo de error */
+            font-size: 0.85rem;
+            list-style-type: none;
+            padding: 0;
+            margin: 5px 0 0 0;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>
+            <!-- Escudo SVG genérico para mantener la estética -->
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M12 22S20 18 20 12V5L12 2L4 5V12C4 18 12 22 12 22Z" fill="#7d8590" stroke="#c9d1d9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            CyberSec
+        </h1>
+        <p>Security Platform</p>
+    </div>
+
+    <div class="card">
+        <h2>Registrarse</h2>
+        <p class="subtitle">Crea tu cuenta para empezar a escanear</p>
+
+        <form method="POST" action="{% url 'usuarios:registro' %}">
+            {% csrf_token %}
+            
+            <!-- Renderizamos los campos de Django manteniendo el diseño -->
+            {% for field in form %}
+            <div class="form-group">
+                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                
+                {% if field.help_text %}
+                    <span class="helptext">{{ field.help_text }}</span>
+                {% endif %}
+                
+                {% for error in field.errors %}
+                    <ul class="errorlist"><li>{{ error }}</li></ul>
+                {% endfor %}
+            </div>
+            {% endfor %}
+
+            <button type="submit" class="btn">Crear Cuenta</button>
+        </form>
+
+        <div class="footer-links">
+            ¿Ya tienes una cuenta? <a href="{% url 'usuarios:login' %}">Inicia Sesión aquí</a>
+        </div>
+    </div>
+
+    <div class="terms">
+        Al registrarte, aceptas nuestros <a href="#">Términos de Servicio</a> y <a href="#">Política de Privacidad</a>
+    </div>
+
+</body>
+</html>
