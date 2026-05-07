@@ -120,14 +120,22 @@ def escaner_view(request):
                         todos_los_estados.append({'estado': estado})
                         
                         if estado == 'open':
+
                             servicio_info = puerto_info.get('service', {})
-                            servicio = servicio_info.get('name', 'Desconocido')
+                            protocolo = servicio_info.get('name', 'Desconocido')
+                            producto = servicio_info.get('product', '')
                             version = servicio_info.get('version', '')
+                            extrainfo = servicio_info.get('extrainfo', '')
+                            
+                            version_entera = f"{producto} {version} {extrainfo}".strip()
+                            
+                            busqueda_cve = f"{producto} {version}".strip()
                             
                             puertos_abiertos.append({
                                 'puerto': puerto,
-                                'servicio': servicio.upper(),
-                                'version': version if version else 'Versión genérica'
+                                'servicio': protocolo.upper(), # Mostramos "HTTP", "SSH", etc.
+                                'version': version_entera if version_entera else 'Versión genérica',
+                                'query_cve': busqueda_cve # oculto para usarlo en el botón de Buscar CVEs
                             })
 
                     total_escaneados = 1000 # Por defecto es el Top 1000
@@ -263,3 +271,78 @@ def historial_escaneos_view(request):
     return render(request, 'Escaneo_IPs/historial_escaneos.html', {
         'escaneos': escaneos
     })
+
+
+@login_required
+
+def buscar_cves_servicio(request):
+    # Obtener query del JS
+    query = request.GET.get("query", "")
+    
+    if not query:
+        return JsonResponse({'status': 'error', 'mensaje': 'No se proporcionó ningún servicio para buscar.'})
+
+    api_key = settings.NVD_API_KEY
+
+    url = "https://services.nvd.nist.gov/rest/json/cves/2.0"
+
+    headers = {
+        "apiKey": api_key
+    }
+
+    params = {
+        "resultsPerPage": 100, #Cogemos solo los 100 primeros
+        "keywordSearch": query
+    }
+
+    lista_cves = []
+    
+    try:
+        respuesta = requests.get(url, params=params, headers=headers,timeout=10)
+        respuesta.raise_for_status() 
+        
+        data = respuesta.json()
+        cves_crudos = data.get("vulnerabilities", [])
+
+        # Extraemos los datos exactamente igual que en tu Dashboard
+        for item in cves_crudos:
+            cve_data = item.get("cve", {})
+            
+            descripciones = cve_data.get("descriptions", [])
+            descripcion_texto = descripciones[0].get("value") if descripciones else "Sin descripción"
+
+            metricas = cve_data.get("metrics", {})
+            score = "N/A"
+            severidad = "UNKNOWN"
+            
+            if "cvssMetricV31" in metricas:
+                cvss_data = metricas["cvssMetricV31"][0].get("cvssData", {})
+                score = cvss_data.get("baseScore", "N/A")
+                severidad = cvss_data.get("baseSeverity", "UNKNOWN")
+
+            lista_cves.append({
+                "id_cve": cve_data.get("id"),
+                "fecha": cve_data.get("published", "")[:10],
+                "titulo": f"Vulnerabilidad en {cve_data.get('id')}", 
+                "descripcion": descripcion_texto,
+                "score": score,
+                "severidad": severidad
+            })
+
+        if lista_cves: # Solo usamos Pandas si la lista no está vacía
+            
+            df = pd.DataFrame(lista_cves) #Convertimos la lista en dataFrame
+            df['score'] = pd.to_numeric(df['score'], errors='coerce')
+
+            df = df.sort_values(by='score', ascending=False)
+
+            df = df.fillna("N/A") 
+            
+            lista_cves_ordenada = df.to_dict('records') # Convertimos el DataFrame de vuelta a una lista de diccionarios
+        else:
+            lista_cves_ordenada = []
+
+        return JsonResponse({'status': 'success', 'cves': lista_cves_ordenada})
+
+    except Exception as e:
+        return JsonResponse({'status': 'error', 'mensaje': str(e)})
