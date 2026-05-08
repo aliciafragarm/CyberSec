@@ -191,6 +191,8 @@ def escaner_view(request):
                         }
 
                         respuesta_abuse = requests.get(url_abuse, headers=headers, params=querystring, timeout=5)
+
+                        print(f"Codigo de respuesta {respuesta_abuse.status_code}")
                         
                         if respuesta_abuse.status_code == 200:
                             info_abuse = respuesta_abuse.json()['data']
@@ -252,9 +254,64 @@ def escaner_view(request):
             except Exception as e:
                 return JsonResponse({'status': 'error', 'mensaje': f'Error inesperado: {str(e)}'})
 
-        # --- ESCANEO DE RANGO (Pendiente de implementar) ---
+            # --- ESCANEO DE RANGO ---
         elif tipo_formulario == "rango":
-            return JsonResponse({'status': 'error', 'mensaje': 'Escaneo de rango en construcción.'})
+            rango = request.POST.get("rango_ips")
+            
+            try:
+                nm = nmap3.NmapScanTechniques()
+                # Usamos -sn para "Ping Scan" (solo saber si están vivos)
+                resultados = nm.nmap_ping_scan(rango)
+                
+                lista_dispositivos = []
+                ips_up = 0
+                ips_down = 0
+
+                for key, data in resultados.items():
+
+                    if key in ["runtime", "stats", "task_results"]:
+                        continue
+                    
+                    estado = data.get("state", {}).get("state", "down")
+                    hostname = ""
+                    
+                    # Intentar obtener el hostname si existe
+                    hostnames = data.get("hostname", [])
+                    if hostnames:
+                        hostname = hostnames[0].get("name", "")
+
+                    dispositivo = {
+                        "ip": key,
+                        "hostname": hostname,
+                        "estado": estado,
+                    }
+                    
+                    lista_dispositivos.append(dispositivo)
+                    
+                    if estado == "up":
+                        ips_up += 1
+                    else:
+                        ips_down += 1
+
+                total_ips = ips_up + ips_down
+                porcentaje_up = (ips_up / total_ips * 100) if total_ips > 0 else 0
+                porcentaje_down = 100 - porcentaje_up
+
+                return JsonResponse({
+                    'status': 'success',
+                    'rango': rango,
+                    'totales': {
+                        'up': ips_up,
+                        'down': ips_down,
+                        'total': total_ips,
+                        'porcentaje_up': porcentaje_up,
+                        'porcentaje_down': porcentaje_down
+                    },
+                    'dispositivos': lista_dispositivos
+                })
+
+            except Exception as e:
+                return JsonResponse({'status': 'error', 'mensaje': f'Error al escanear rango: {str(e)}'})
           
         else:
             return JsonResponse({'status': 'error', 'mensaje': 'Formulario desconocido.'})
