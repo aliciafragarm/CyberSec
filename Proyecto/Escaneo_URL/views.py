@@ -7,6 +7,8 @@ import base64
 from django.shortcuts import render
 from django.contrib.auth.decorators import login_required
 from Ciberseguridad import settings
+import os
+import subprocess
 
 VT_API_KEY = settings.VirusTotal_KEY
 
@@ -25,35 +27,60 @@ def obtener_datos_ip_dominio(dominio):
     return datos
 
 def ejecutar_subfinder(dominio):
-    """ Ejecuta subfinder forzando la salida limpia de texto plano sin colores """
-    import os
+    """ 
+    Ejecuta subfinder de forma nativa y devuelve una lista de subdominios.
+    Comprueba activamente la resolución DNS de cada uno para verificar su estado.
+    """
+    env = os.environ.copy()
+    env["TERM"] = "dumb"
+    comando = [ 'subfinder',  '-d', dominio, '-silent', '-no-color']
+    
+    # Configuramos un timeout global de 2 segundos para los sockets.
+    # Evita que el programa se quede congelado si un servidor DNS no responde.
+    socket.setdefaulttimeout(2.0)
+    
     try:
-        env = os.environ.copy()
-        env["TERM"] = "dumb"
-        
-        # Ejecutamos con -nocolo para limpiar caracteres ANSI extraños
         resultado = subprocess.run(
-            ['subfinder', '-d', dominio, '-silent', '-nocolo'],
-            capture_output=True, 
-            text=True, 
-            timeout=30,
-            env=env
+            comando, capture_output=True, text=True, timeout=180, env=env, check=False
         )
-        
+
         if resultado.returncode == 0:
             subdominios = []
+            
             for line in resultado.stdout.splitlines():
                 line_clean = line.strip()
+                
                 if line_clean and not line_clean.startswith('[') and '.' in line_clean:
-                    subdominios.append({"subdominio": line_clean, "activo": True})
+                    esta_activo = False
+                    
+                    try:
+                        # Intentamos resolver el dominio a una dirección IP
+                        socket.gethostbyname(line_clean)
+                        esta_activo = True
+                        
+                    except socket.gaierror:
+                        # Error de resolución: El dominio no existe (NXDOMAIN)
+                        esta_activo = False
+                    except socket.timeout:
+                        # El servidor DNS tardó demasiado en responder
+                        esta_activo = False
+                    except Exception:
+                        # Cualquier otro fallo de red inesperado
+                        esta_activo = False
+
+                    # Añadimos el subdominio con su estado real actualizado
+                    subdominios.append({"subdominio": line_clean, "activo": esta_activo})
+                    
+            # Para que solo salgan los activos reales
+            # se usa la siguiente linea para filtrar:
+            #subdominios = [s for s in subdominios if s['activo']]
             
-            print(f"[+] Subfinder ejecutado con éxito. Encontrados: {len(subdominios)}")
-            return subdominios[:15] # Devolvemos el top 15 para la tabla
-        else:
-            print(f"[-] Subfinder devolvió código de error {resultado.returncode}. Stderr: {resultado.stderr}")
+            return subdominios[:50]
             
+    except subprocess.TimeoutExpired:
+        print(f"[-] Subfinder excedió el límite de tiempo.")
     except Exception as e:
-        print(f"[-] Error crítico al procesar Subfinder en el backend: {e}")
+        print(f"[-] Error en subfinder: {e}")
         
     return []
 
@@ -141,6 +168,7 @@ def escaner_seguridad(request):
                 estado = "ERROR"
 
             # 4. Ejecutar Subfinder nativo (¡Ahora recibirá 'google.com' en lugar de 'www.google.com'!)
+            print(f"[+] Ejecutando subfinder para {dominio}...")
             subdominios_encontrados = ejecutar_subfinder(dominio)
             
             context["resultado_url"] = {
