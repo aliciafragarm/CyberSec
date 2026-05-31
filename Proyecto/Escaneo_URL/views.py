@@ -9,6 +9,7 @@ from django.contrib.auth.decorators import login_required
 from Ciberseguridad import settings
 import os
 import subprocess
+import dns.resolver
 
 VT_API_KEY = settings.VirusTotal_KEY
 
@@ -35,10 +36,6 @@ def ejecutar_subfinder(dominio):
     env["TERM"] = "dumb"
     comando = [ 'subfinder',  '-d', dominio, '-silent', '-no-color']
     
-    # Configuramos un timeout global de 2 segundos para los sockets.
-    # Evita que el programa se quede congelado si un servidor DNS no responde.
-    socket.setdefaulttimeout(2.0)
-    
     try:
         resultado = subprocess.run(
             comando, capture_output=True, text=True, timeout=180, env=env, check=False
@@ -47,6 +44,11 @@ def ejecutar_subfinder(dominio):
         if resultado.returncode == 0:
             subdominios = []
             
+            # Creamos un configurador de DNS local
+            resolver = dns.resolver.Resolver()
+            resolver.timeout = 2.0  # Tiempo de espera para la respuesta del servidor (2 segundos)
+            resolver.lifetime = 2.0 # Tiempo total máximo para toda la operación
+            
             for line in resultado.stdout.splitlines():
                 line_clean = line.strip()
                 
@@ -54,27 +56,20 @@ def ejecutar_subfinder(dominio):
                     esta_activo = False
                     
                     try:
-                        # Intentamos resolver el dominio a una dirección IP
-                        socket.gethostbyname(line_clean)
+                        # Resolvemos usando el resolver local configurado
+                        resolver.resolve(line_clean, 'A')
                         esta_activo = True
-                        
-                    except socket.gaierror:
-                        # Error de resolución: El dominio no existe (NXDOMAIN)
+                    except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer):
+                        # El subdominio no existe o no tiene registros tipo A
                         esta_activo = False
-                    except socket.timeout:
-                        # El servidor DNS tardó demasiado en responder
+                    except (dns.exception.Timeout, dns.resolver.NoNameservers):
+                        # El DNS tardó más de 2 segundos o no está disponible
                         esta_activo = False
                     except Exception:
-                        # Cualquier otro fallo de red inesperado
                         esta_activo = False
 
-                    # Añadimos el subdominio con su estado real actualizado
                     subdominios.append({"subdominio": line_clean, "activo": esta_activo})
                     
-            # Para que solo salgan los activos reales
-            # se usa la siguiente linea para filtrar:
-            #subdominios = [s for s in subdominios if s['activo']]
-            
             return subdominios[:50]
             
     except subprocess.TimeoutExpired:
@@ -124,6 +119,7 @@ def escaner_seguridad(request):
                 context["resultado_archivo"] = {
                     "metadatos": {"nombre": nombre, "peso": f"{peso_kb} KB", "hash": hash_resultado},
                     "nivel_amenaza": "UNKNOWN",
+                    "detecciones": "0 / 70",
                     "nota": "El archivo no se encuentra en los registros de VirusTotal."
                 }
 
@@ -147,7 +143,9 @@ def escaner_seguridad(request):
             url_vt = f"https://www.virustotal.com/api/v3/urls/{url_id}"
             headers = {"x-apikey": VT_API_KEY}
             
-            maliciosos, total_motores = 0, 0
+            # Inicializamos SIEMPRE los valores por defecto para evitar campos vacíos
+            maliciosos = 0
+            total_motores = 0
             nivel = "CLEAN"
             estado = "CLEAN"
             
@@ -161,13 +159,15 @@ def escaner_seguridad(request):
                         estado = "MALICIOUS"
                         nivel = "SUSPICIOUS" if maliciosos < 3 else "HIGH"
                 else:
+                    # Si la URL no está registrada en VT todavía
                     nivel = "UNKNOWN"
                     estado = "UNKNOWN"
             except Exception as e:
+                print(f"[-] Error al consultar VirusTotal URL: {e}")
                 nivel = "ERROR"
                 estado = "ERROR"
 
-            # 4. Ejecutar Subfinder nativo (¡Ahora recibirá 'google.com' en lugar de 'www.google.com'!)
+            # 4. Ejecutar Subfinder nativo
             print(f"[+] Ejecutando subfinder para {dominio}...")
             subdominios_encontrados = ejecutar_subfinder(dominio)
             
