@@ -166,7 +166,11 @@
                 Escáner de IP
             </a>
             <a href="#" class="block p-3 rounded-lg hover:bg-slate-700">Archivos & URLs</a>
-            <a href="#" class="block p-3 rounded-lg hover:bg-slate-700">Verificar Contraseña</a>
+            
+            <a href="{% url 'Escaneo_password:verificar_contrasena' %}" 
+                class="block p-3 rounded-lg transition-colors {% if request.resolver_match.app_name == 'Escaneo_password' %}bg-blue-600 text-white shadow-lg{% else %}hover:bg-slate-700{% endif %}">
+                Verificar Contraseña
+            </a>
         </nav>
 
         <div class="user-profile-container mt-auto">

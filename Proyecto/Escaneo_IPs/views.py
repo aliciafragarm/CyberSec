@@ -7,7 +7,7 @@ from Ciberseguridad import settings
 from django.contrib.auth.decorators import login_required
 from django.utils import timezone #Para manejar el tiempo
 from datetime import timedelta    #Para calcular hace cuánto se escaneó
-from .models import HistorialEscaneo #Importamos el modelo de la BBDD
+from .models import HistorialEscaneo #Importamos el modelo de la BD
 import socket #Para resolver dominio (si el usuario introduce uno en vez de IP)
 
 @login_required
@@ -16,15 +16,20 @@ def escaner_view(request):
     if request.method == "POST":
         tipo_formulario = request.POST.get("tipo_formulario")
         
-        # --- ESCANEO INDIVIDUAL ---
+        #ESCANEO INDIVIDUAL
         if tipo_formulario == "individual":
             objetivo = request.POST.get("ip_objetivo")
-            # Si el objetivo es un dominio, lo resolvemos a una IP
+
+            #Control de entrada vacía
+            if not objetivo:
+                return JsonResponse({'status': 'error', 'mensaje': 'La IP o dominio objetivo no puede estar vacío.'})
+
+            #Si el objetivo es un dominio, lo resolvemos a una IP
             try:
                 objetivo = socket.gethostbyname(objetivo)
                 
             except socket.gaierror:
-                # Si falla, significa que el usuario escribió algo que no existe
+                #Si falla, significa que el usuario escribió algo que no existe
                 return JsonResponse({
                     'status': 'error', 
                     'mensaje': f'El objetivo "{objetivo}" no es una IP válida ni un dominio real.'
@@ -33,7 +38,7 @@ def escaner_view(request):
             tipo_escaneo = request.POST.get("scan_type")
             timing = request.POST.get("timing")
 
-            # Lógica de puertos
+            #Lógica de puertos
             puertos_seleccionados = request.POST.get("ports")
             if puertos_seleccionados == "custom":
                 puertos_finales = request.POST.get("puertos_manuales")
@@ -42,48 +47,55 @@ def escaner_view(request):
 
             print(f"Recibido escaneo para {objetivo} con tipo {tipo_escaneo}, timing {timing} y puertos {puertos_finales}")
             
-            # Buscamos si existe un escaneo de esa IP en las últimas 2 horas
+            #Buscamos si existe un escaneo de esa IP en las últimas 2 horas
             hace_2_horas = timezone.now() - timedelta(hours=2)
-            escaneo_previo = HistorialEscaneo.objects.filter(
-                direccion_ip=objetivo,
-                fecha_escaneo__gte=hace_2_horas,    #el __gte que se le añade a la fecha significa greater than or equal
-                tipo_escaneo=tipo_escaneo,
-                puertos_escaneados=puertos_finales
-            ).first()
+
+            try:
+                escaneo_previo = HistorialEscaneo.objects.filter(
+                    direccion_ip=objetivo,
+                    fecha_escaneo__gte=hace_2_horas,
+                    tipo_escaneo=tipo_escaneo,
+                    puertos_escaneados=puertos_finales
+                ).first()
+            except Exception:
+                escaneo_previo = None #Continuar con escaneo si consulta a BD falla
+
             print(f"Buscando escaneo previo para {objetivo} desde {hace_2_horas}. Encontrado: {escaneo_previo is not None}")
             if escaneo_previo:
                 print("Usando datos de otro escaneo reciente para misma IP")
-                # Para que le aparezca en su panel de "Mi Actividad" se le guarda a el también
                 if escaneo_previo.usuario != request.user:
-                    HistorialEscaneo.objects.create(
-                        usuario=request.user,
-                        direccion_ip=escaneo_previo.direccion_ip,
-                        dominio=escaneo_previo.dominio,
-                        nivel_riesgo=escaneo_previo.nivel_riesgo,
-                        tipo_escaneo=escaneo_previo.tipo_escaneo,
-                        puertos_escaneados=escaneo_previo.puertos_escaneados,
-                        resultados_brutos=escaneo_previo.resultados_brutos
-                    )
+                    try:
+                        HistorialEscaneo.objects.create(
+                            usuario=request.user,
+                            direccion_ip=escaneo_previo.direccion_ip,
+                            dominio=escaneo_previo.dominio,
+                            nivel_riesgo=escaneo_previo.nivel_riesgo,
+                            tipo_escaneo=escaneo_previo.tipo_escaneo,
+                            puertos_escaneados=escaneo_previo.puertos_escaneados,
+                            resultados_brutos=escaneo_previo.resultados_brutos
+                        )
+                    except Exception:
+                        pass #evitar interrupción si hay problema al guardar historial
 
                 return JsonResponse({
                     'status': 'success', 
                     'datos': escaneo_previo.resultados_brutos, 
-                    'cached': True # Opcional: Para que el Frontend sepa que fue rapidísimo
+                    'cached': True
                 })
 
             
 
             try:
-                # 1. Construir comando nmap
+                #Construir comando nmap
                 args = f"-{timing}" 
                 
                 if tipo_escaneo == "completo":
-                    args += " -sV" # Escaneo profundo de versiones
+                    args += " -sV" #Escaneo profundo de versiones
                     
                 if puertos_finales and puertos_finales != "top1000":
                     args += f" -p {puertos_finales}"
 
-                # 2. Ejecutamos el escaneo usando nmap3
+                #Ejecutamos el escaneo usando nmap3
                 if tipo_escaneo == "completo":
                     nm = nmap3.Nmap()
                     resultados = nm.nmap_version_detection(objetivo, args=args)
@@ -91,12 +103,16 @@ def escaner_view(request):
                     nm = nmap3.NmapScanTechniques()
                     resultados = nm.nmap_tcp_scan(objetivo, args=args)
 
-                # 3. Procesamos resultados (adaptado al formato JSON de python3-nmap)
+
+                #Validar que los resultados sean un diccionario estructurado
+                if not resultados or not isinstance(resultados, dict):
+                    raise ValueError("El escáner no devolvió una estructura de datos válida.")
+                
+                #Procesamos resultados (adaptado al formato JSON de python3-nmap)
                 host_ip = None
                 host_data = None
                 
-                # Nmap3 devuelve metadatos (runtime, stats) junto a las IPs. 
-                # Buscamos cuál de las claves es nuestro objetivo encendido.
+                #Buscamos cuál de las claves es nuestro objetivo encendido.
                 for key, data in resultados.items():
                     if key not in ["runtime", "stats", "task_results", "macaddress"] and isinstance(data, dict):
                         estado_host = data.get("state", {}).get("state", "")
@@ -105,16 +121,16 @@ def escaner_view(request):
                             host_data = data
                             break
 
-                # Si el equipo está vivo y obtuvimos datos
+                #Si el equipo está up y obtuvimos datos
                 if host_ip and host_data:
-                    puertos_abiertos = []     # Para la tabla
-                    todos_los_estados = []    # Para la gráfica con Pandas
+                    puertos_abiertos = []     #Para la tabla
+                    todos_los_estados = []    #Para la gráfica con Pandas
                     
-                    # Recopilamos datos de la lista de puertos de nmap3
+                    #Recopilamos datos de la lista de puertos de nmap3
                     lista_puertos = host_data.get('ports', [])
                     
                     for puerto_info in lista_puertos:
-                        # python3-nmap devuelve el puerto como string, lo pasamos a int
+                        #nmap devuelve el puerto como string, lo pasamos a int
                         puerto = int(puerto_info.get('portid', 0))
                         estado = puerto_info.get('state', 'unknown')
                         todos_los_estados.append({'estado': estado})
@@ -133,41 +149,44 @@ def escaner_view(request):
                             
                             puertos_abiertos.append({
                                 'puerto': puerto,
-                                'servicio': protocolo.upper(), # Mostramos "HTTP", "SSH", etc.
+                                'servicio': protocolo.upper(),
                                 'version': version_entera if version_entera else 'Versión genérica',
-                                'query_cve': busqueda_cve # oculto para usarlo en el botón de Buscar CVEs
+                                'query_cve': busqueda_cve #oculto para usarlo en el botón de Buscar CVEs
                             })
 
-                    total_escaneados = 1000 # Por defecto es el Top 1000
+                    total_escaneados = 1000 #por defecto es el Top 1000
                     
                     if puertos_finales and puertos_finales != "top1000":
-                        if '-' in puertos_finales: # Si el usuario puso "x-x"
+                        if '-' in puertos_finales: #Si usuario puso "x-x"
                             try:
                                 rango = puertos_finales.split('-')
                                 total_escaneados = int(rango[1]) - int(rango[0]) + 1
                             except:
                                 total_escaneados = 100      
-                        else: # Si el usuario puso ej. "80,443,22"
+                        else: #Si usuario puso x ej "80,443,22"
                             total_escaneados = len(puertos_finales.split(','))
 
-                    # Mirar puertos omitidos en el resultado de nmap para el gráfico
+                    #Mirar puertos omitidos en el resultado de nmap para el gráfico
                     puertos_detectados_explicitamente = len(todos_los_estados)
                     puertos_omitidos = total_escaneados - puertos_detectados_explicitamente
                     
-                    # Añadir puertos omitidos a Pandas
+                    #Añadir puertos omitidos a Pandas
                     if puertos_omitidos > 0:
                         todos_los_estados.extend([{'estado': 'closed / filtered'}] * puertos_omitidos)
 
-                    # Agrupación estadística con Pandas
+                    #Agrupación estadística con Pandas
                     estadisticas_estados = {}
                     if todos_los_estados:
-                        df = pd.DataFrame(todos_los_estados)
-                        conteo = df['estado'].value_counts()
-                        estadisticas_estados = conteo.to_dict()
+                        try:
+                            df = pd.DataFrame(todos_los_estados)
+                            conteo = df['estado'].value_counts()
+                            estadisticas_estados = conteo.to_dict()
+                        except Exception:
+                            estadisticas_estados = {'Desconocido': 1}
                     else:
                         estadisticas_estados = {'Desconocido': 1}
 
-                    # API DE ABUSEIPDB
+                    #API DE ABUSEIPDB
                     datos_reputacion = {
                         'origen': 'Local/Desconocido',
                         'puntuacion': 0,
@@ -175,48 +194,50 @@ def escaner_view(request):
                         'categorias': ['Sin datos']
                     }
 
-                    ABUSEIPDB_API_KEY = settings.AbuseIPDB_KEY
+                    ABUSEIPDB_API_KEY = getattr(settings, 'AbuseIPDB_KEY', None)
+                    dominio_detectado = ""
 
-                    try:
-                        url_abuse = "https://api.abuseipdb.com/api/v2/check"
-                        
-                        headers = {
-                            'Accept': 'application/json',
-                            'Key': ABUSEIPDB_API_KEY
-                        }
-                        
-                        querystring = {
-                            'ipAddress': host_ip,
-                            'maxAgeInDays': '90' 
-                        }
-
-                        respuesta_abuse = requests.get(url_abuse, headers=headers, params=querystring, timeout=5)
-
-                        print(f"Codigo de respuesta {respuesta_abuse.status_code}")
-                        
-                        if respuesta_abuse.status_code == 200:
-                            info_abuse = respuesta_abuse.json()['data']
+                    if ABUSEIPDB_API_KEY:
+                        try:
+                            url_abuse = "https://api.abuseipdb.com/api/v2/check"
                             
-                            dominio_detectado = info_abuse.get('domain', '')
-                            datos_reputacion['origen'] = info_abuse.get('countryCode', 'Desconocido')
+                            headers = {
+                                'Accept': 'application/json',
+                                'Key': ABUSEIPDB_API_KEY
+                            }
                             
-                            if not datos_reputacion['origen']: 
-                                datos_reputacion['origen'] = 'Local'
+                            querystring = {
+                                'ipAddress': host_ip,
+                                'maxAgeInDays': '90' 
+                            }
 
-                            datos_reputacion['puntuacion'] = info_abuse.get('abuseConfidenceScore', 0)
-                            datos_reputacion['reportes'] = info_abuse.get('totalReports', 0)
+                            respuesta_abuse = requests.get(url_abuse, headers=headers, params=querystring, timeout=5)
+
+                            print(f"Codigo de respuesta {respuesta_abuse.status_code}")
                             
-                            if datos_reputacion['reportes'] > 0:
-                                datos_reputacion['categorias'] = ['Actividad Maliciosa']
-                                if datos_reputacion['puntuacion'] > 50:
-                                    datos_reputacion['categorias'].append('Alto Riesgo')
-                            else:
-                                datos_reputacion['categorias'] = ['IP Limpia']
+                            if respuesta_abuse.status_code == 200:
+                                info_abuse = respuesta_abuse.json()['data']
+                                
+                                dominio_detectado = info_abuse.get('domain', '')
+                                datos_reputacion['origen'] = info_abuse.get('countryCode', 'Desconocido')
+                                
+                                if not datos_reputacion['origen']: 
+                                    datos_reputacion['origen'] = 'Local'
 
-                    except Exception as e:
-                        print(f"Error al conectar con AbuseIPDB: {e}")
+                                datos_reputacion['puntuacion'] = info_abuse.get('abuseConfidenceScore', 0)
+                                datos_reputacion['reportes'] = info_abuse.get('totalReports', 0)
+                                
+                                if datos_reputacion['reportes'] > 0:
+                                    datos_reputacion['categorias'] = ['Actividad Maliciosa']
+                                    if datos_reputacion['puntuacion'] > 50:
+                                        datos_reputacion['categorias'].append('Alto Riesgo')
+                                else:
+                                    datos_reputacion['categorias'] = ['IP Limpia']
 
-                    # Construir el JSON final
+                        except Exception as e:
+                            print(f"Error al conectar con AbuseIPDB: {e}")
+
+                    #construir el JSON final
                     datos_escaneo = {
                         'ip': host_ip,
                         'reputacion': datos_reputacion,
@@ -235,17 +256,20 @@ def escaner_view(request):
                         nivel_riesgo_calculado = 'ALTO'
                     else:
                         nivel_riesgo_calculado = 'CRITICO'
-                        
-                    HistorialEscaneo.objects.create(
-                        usuario=request.user,
-                        direccion_ip=host_ip,
-                        dominio=dominio_detectado,
-                        nivel_riesgo=nivel_riesgo_calculado,
-                        resultados_brutos=datos_escaneo,
-                        tipo_escaneo=tipo_escaneo,
-                        puertos_escaneados=puertos_finales
-                    )
 
+
+                    try:     
+                        HistorialEscaneo.objects.create(
+                            usuario=request.user,
+                            direccion_ip=host_ip,
+                            dominio=dominio_detectado,
+                            nivel_riesgo=nivel_riesgo_calculado,
+                            resultados_brutos=datos_escaneo,
+                            tipo_escaneo=tipo_escaneo,
+                            puertos_escaneados=puertos_finales
+                        )
+                    except Exception:
+                        pass
 
                     return JsonResponse({'status': 'success', 'datos': datos_escaneo})
                 else:
@@ -254,14 +278,20 @@ def escaner_view(request):
             except Exception as e:
                 return JsonResponse({'status': 'error', 'mensaje': f'Error inesperado: {str(e)}'})
 
-            # --- ESCANEO DE RANGO ---
+        #ESCANEO DE RANGO
         elif tipo_formulario == "rango":
             rango = request.POST.get("rango_ips")
             
+            if not rango:
+                return JsonResponse({'status': 'error', 'mensaje': 'El rango de IPs no puede estar vacío.'})
+
             try:
                 nm = nmap3.NmapScanTechniques()
-                # Usamos -sn para "Ping Scan" (solo saber si están vivos)
+                #Usamos -sn para "Ping Scan" (solo saber si están vivos)
                 resultados = nm.nmap_ping_scan(rango)
+
+                if not resultados or not isinstance(resultados, dict):
+                    return JsonResponse({'status': 'error', 'mensaje': 'Formato del rango inválido o error en la ejecución.'})
                 
                 lista_dispositivos = []
                 ips_up = 0
@@ -269,13 +299,13 @@ def escaner_view(request):
 
                 for key, data in resultados.items():
 
-                    if key in ["runtime", "stats", "task_results"]:
+                    if key in ["runtime", "stats", "task_results"] or not isinstance(data, dict):
                         continue
                     
                     estado = data.get("state", {}).get("state", "down")
                     hostname = ""
                     
-                    # Intentar obtener el hostname si existe
+                    #Intentar obtener el hostname si existe
                     hostnames = data.get("hostname", [])
                     if hostnames:
                         hostname = hostnames[0].get("name", "")
@@ -294,6 +324,10 @@ def escaner_view(request):
                         ips_down += 1
 
                 total_ips = ips_up + ips_down
+
+                if total_ips == 0:
+                    return JsonResponse({'status': 'error', 'mensaje': 'No se detectaron hosts en el segmento indicado.'})
+
                 porcentaje_up = (ips_up / total_ips * 100) if total_ips > 0 else 0
                 porcentaje_down = 100 - porcentaje_up
 
@@ -320,10 +354,14 @@ def escaner_view(request):
     return render(request, "Escaneo_IPs/escaner.html")
 
 
+@login_required
 def historial_escaneos_view(request):
-    # Obtenemos todos los escaneos del usuario actual, ordenados por fecha (más recientes primero)
-    # Gracias al related_name que pusimos en el modelo, podemos usar escaneos_realizados
-    escaneos = request.user.escaneos_realizados.all()
+    try:
+        # Obtenemos todos los escaneos del usuario actual, ordenados por fecha (más recientes primero)
+        # Gracias al related_name que pusimos en el modelo, podemos usar escaneos_realizados
+        escaneos = request.user.escaneos_realizados.all()
+    except Exception:
+        escaneos = []
     
     return render(request, 'Escaneo_IPs/historial_escaneos.html', {
         'escaneos': escaneos
@@ -331,7 +369,6 @@ def historial_escaneos_view(request):
 
 
 @login_required
-
 def buscar_cves_servicio(request):
     # Obtener query del JS
     query = request.GET.get("query", "")
@@ -339,7 +376,10 @@ def buscar_cves_servicio(request):
     if not query:
         return JsonResponse({'status': 'error', 'mensaje': 'No se proporcionó ningún servicio para buscar.'})
 
-    api_key = settings.NVD_API_KEY
+    #Prevenir caída si la clave NVD no está en el entorno
+    api_key = getattr(settings, 'NVD_API_KEY', None)
+    if not api_key:
+         return JsonResponse({'status': 'error', 'mensaje': 'Falta la API Key de la NVD en la configuración del servidor.'})
 
     url = "https://services.nvd.nist.gov/rest/json/cves/2.0"
 
@@ -356,6 +396,11 @@ def buscar_cves_servicio(request):
     
     try:
         respuesta = requests.get(url, params=params, headers=headers,timeout=10)
+
+        # Controlar rechazo por límite de cuota sin llegar a excepciones genéricas
+        if respuesta.status_code in [401, 403, 429, 503]:
+            return JsonResponse({'status': 'error', 'mensaje': 'Límite de peticiones a la NVD excedido o servicio en mantenimiento. Intentar más tarde.'})
+
         respuesta.raise_for_status() 
         
         data = respuesta.json()
@@ -386,7 +431,7 @@ def buscar_cves_servicio(request):
                 "severidad": severidad
             })
 
-        if lista_cves: # Solo usamos Pandas si la lista no está vacía
+        if lista_cves: #Solo usamos Pandas si la lista no está vacía
             
             df = pd.DataFrame(lista_cves) #Convertimos la lista en dataFrame
             df['score'] = pd.to_numeric(df['score'], errors='coerce')
@@ -395,11 +440,13 @@ def buscar_cves_servicio(request):
 
             df = df.fillna("N/A") 
             
-            lista_cves_ordenada = df.to_dict('records') # Convertimos el DataFrame de vuelta a una lista de diccionarios
+            lista_cves_ordenada = df.to_dict('records') #convertimos el DataFrame de vuelta a una lista de diccionarios
         else:
             lista_cves_ordenada = []
 
         return JsonResponse({'status': 'success', 'cves': lista_cves_ordenada})
 
+    except requests.exceptions.RequestException:
+        return JsonResponse({'status': 'error', 'mensaje': 'Fallo de conexión de red al intentar contactar con la NVD.'})
     except Exception as e:
-        return JsonResponse({'status': 'error', 'mensaje': str(e)})
+        return JsonResponse({'status': 'error', 'mensaje': f'Error procesando resultados de NVD: {str(e)}'})

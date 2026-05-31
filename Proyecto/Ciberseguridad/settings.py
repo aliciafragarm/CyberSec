@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     'Dashboard', 
     'Usuarios',
     'Escaneo_IPs',
+    'Escaneo_password',
 ]
 
 MIDDLEWARE = [
