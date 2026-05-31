@@ -1,6 +1,6 @@
 from django.apps import AppConfig
 
 
-class EscaneosUrlArchivoConfig(AppConfig):
+class EscaneoUrlConfig(AppConfig):
     default_auto_field = 'django.db.models.BigAutoField'
-    name = 'Escaneos_Url_Archivo'
+    name = 'Analisis_URLs_ARCHIVOs'
