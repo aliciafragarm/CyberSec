@@ -177,7 +177,7 @@
                 class="block p-3 rounded-lg transition-colors {% if request.resolver_match.view_name == 'Escaneo_IPs:escaner_ip' %}bg-blue-600 text-white shadow-lg{% else %}hover:bg-slate-700{% endif %}">
                 Escáner de IP
             </a>
-            <a href="{% url 'Escaneo_URL:escaner_url' %}"
+            <a href="{% url 'Analisis_URLs_ARCHIVOs:escaner_url' %}"
                 class="block p-3 rounded-lg transition-colors {% if request.resolver_match.namespace == 'Escaneo_URL' %}bg-blue-600 text-white shadow-lg{% else %}hover:bg-slate-700{% endif %}">
                 Archivos & URLs
             </a>

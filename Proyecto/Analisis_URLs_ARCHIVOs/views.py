@@ -143,7 +143,6 @@ def escaner_seguridad(request):
             url_vt = f"https://www.virustotal.com/api/v3/urls/{url_id}"
             headers = {"x-apikey": VT_API_KEY}
             
-            # Inicializamos SIEMPRE los valores por defecto para evitar campos vacíos
             maliciosos = 0
             total_motores = 0
             nivel = "CLEAN"
@@ -181,4 +180,4 @@ def escaner_seguridad(request):
                 "subdominios": subdominios_encontrados
             }
 
-    return render(request, "Escaneo_URL/escaner.html", context)
+    return render(request, "Analisis_URLs_ARCHIVOs/escaner.html", context)

@@ -50,7 +50,7 @@ INSTALLED_APPS = [
     'Dashboard', 
     'Usuarios',
     'Escaneo_IPs',
-    'Escaneo_URL',
+    'Analisis_URLs_ARCHIVOs',
 ]
 
 MIDDLEWARE = [
