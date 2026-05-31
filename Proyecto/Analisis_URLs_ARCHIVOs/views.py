@@ -39,13 +39,14 @@ def verificar_subdominio(subdominio):
     resolver = dns.resolver.Resolver()
     resolver.timeout = 2.0
     resolver.lifetime = 2.0
-    
+
+    # Devolvemos una tupla (subdominio, booleano)
     try:
         resolver.resolve(subdominio, 'A')
-        # Devolvemos una tupla (subdominio, booleano)
+        
         return subdominio, True
     except Exception:
-        # Devolvemos una tupla
+
         return subdominio, False
     
 def sondear_http(subdominio):
@@ -96,7 +97,7 @@ def ejecutar_subfinder(dominio, escaneo_profundo):
             
             subdominios_con_ip = []
             
-            # FASE 1: FILTRO DNS (Rápido)
+            #FILTRO DNS (Rápido)
             with ThreadPoolExecutor(max_workers=10) as executor:
                 resultados_dns = executor.map(verificar_subdominio, subdominios_encontrados)
                 
@@ -111,8 +112,8 @@ def ejecutar_subfinder(dominio, escaneo_profundo):
                         
             subdominios_con_web = []
             
-            # FASE 2: FILTRO HTTP (Pesado)
-            with ThreadPoolExecutor(max_workers=50) as executor:
+            #FILTRO HTTP (Pesado)
+            with ThreadPoolExecutor(max_workers=20) as executor:
                 print(f"[+] Sondeando {len(subdominios_con_ip)} subdominios con IP válida por HTTP/HTTPS...")
                 resultados_http = executor.map(sondear_http, subdominios_con_ip)
                 
