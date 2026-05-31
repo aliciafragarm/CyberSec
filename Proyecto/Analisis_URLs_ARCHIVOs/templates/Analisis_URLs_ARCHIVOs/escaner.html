@@ -54,8 +54,14 @@
                     Escanear
                 </button>
             </div>
+            <div class="mt-3 flex items-center">
+                <input type="checkbox" id="escaneo_profundo" name="escaneo_profundo" value="yes" 
+                    class="w-4 h-4 text-blue-600 bg-[#0f172a] border-slate-700 rounded focus:ring-blue-500 focus:ring-2">
+                <label for="escaneo_profundo" class="ml-2 text-sm text-slate-400 cursor-pointer hover:text-slate-300">
+                    Realizar escaneo profundo por HTTP/HTTPS (Más lento pero más preciso)
+                </label>
+            </div>
         </form>
-    </div>
 
     {% if resultado_archivo %}
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">

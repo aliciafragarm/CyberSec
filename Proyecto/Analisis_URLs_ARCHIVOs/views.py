@@ -10,6 +10,12 @@ from Ciberseguridad import settings
 import os
 import subprocess
 import dns.resolver
+import requests
+import urllib3
+from concurrent.futures import ThreadPoolExecutor
+
+
+urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 VT_API_KEY = settings.VirusTotal_KEY
 
@@ -27,51 +33,99 @@ def obtener_datos_ip_dominio(dominio):
         print(f"[-] Error en resolución de IP/País: {e}")
     return datos
 
-def ejecutar_subfinder(dominio):
+
+def verificar_subdominio(subdominio):
+    """Función de trabajo para un solo subdominio."""
+    resolver = dns.resolver.Resolver()
+    resolver.timeout = 2.0
+    resolver.lifetime = 2.0
+    
+    try:
+        resolver.resolve(subdominio, 'A')
+        # Devolvemos una tupla (subdominio, booleano)
+        return subdominio, True
+    except Exception:
+        # Devolvemos una tupla
+        return subdominio, False
+    
+def sondear_http(subdominio):
+    """
+    Fase 2: Intenta conectar por HTTPS y HTTP.
+    Devuelve una tupla (subdominio, True/False) para igualar el formato de DNS.
+    """
+    headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'}
+    
+    # Probamos HTTPS primero
+    try:
+        requests.get(f"https://{subdominio}", headers=headers, timeout=1.5, verify=False, allow_redirects=True)
+        return subdominio, True
+    except requests.exceptions.RequestException:
+        pass 
+
+    # Probamos HTTP puro
+    try:
+        requests.get(f"http://{subdominio}", headers=headers, timeout=1.5, verify=False, allow_redirects=True)
+        return subdominio, True
+    except requests.exceptions.RequestException:
+        return subdominio, False
+    
+
+
+    
+
+def ejecutar_subfinder(dominio, escaneo_profundo):
     """ 
-    Ejecuta subfinder de forma nativa y devuelve una lista de subdominios.
-    Comprueba activamente la resolución DNS de cada uno para verificar su estado.
+    Ejecuta subfinder y verifica la resolución DNS usando concurrencia controlada.
     """
     env = os.environ.copy()
     env["TERM"] = "dumb"
-    comando = [ 'subfinder',  '-d', dominio, '-silent', '-no-color']
-    
+    comando = ['subfinder', '-d', dominio, '-silent', '-no-color']
+
     try:
         resultado = subprocess.run(
             comando, capture_output=True, text=True, timeout=180, env=env, check=False
         )
 
         if resultado.returncode == 0:
-            subdominios = []
+            # Extraemos y limpiamos los subdominios válidos
+            lineas = resultado.stdout.splitlines()
+            subdominios_encontrados = [
+                line.strip() for line in lineas 
+                if line.strip() and not line.strip().startswith('[') and '.' in line.strip()
+            ]
             
-            # Creamos un configurador de DNS local
-            resolver = dns.resolver.Resolver()
-            resolver.timeout = 2.0  # Tiempo de espera para la respuesta del servidor (2 segundos)
-            resolver.lifetime = 2.0 # Tiempo total máximo para toda la operación
+            subdominios_con_ip = []
             
-            for line in resultado.stdout.splitlines():
-                line_clean = line.strip()
+            # FASE 1: FILTRO DNS (Rápido)
+            with ThreadPoolExecutor(max_workers=10) as executor:
+                resultados_dns = executor.map(verificar_subdominio, subdominios_encontrados)
                 
-                if line_clean and not line_clean.startswith('[') and '.' in line_clean:
-                    esta_activo = False
-                    
-                    try:
-                        # Resolvemos usando el resolver local configurado
-                        resolver.resolve(line_clean, 'A')
-                        esta_activo = True
-                    except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer):
-                        # El subdominio no existe o no tiene registros tipo A
-                        esta_activo = False
-                    except (dns.exception.Timeout, dns.resolver.NoNameservers):
-                        # El DNS tardó más de 2 segundos o no está disponible
-                        esta_activo = False
-                    except Exception:
-                        esta_activo = False
+                for subdominio, activo in resultados_dns:
+                    if activo:
+                        subdominios_con_ip.append(subdominio)
 
-                    subdominios.append({"subdominio": line_clean, "activo": esta_activo})
-                    
-            return subdominios[:50]
+            # Si NO han pedido escaneo profundo, cortamos aquí y devolvemos los resultados de DNS
+            if not escaneo_profundo:
+                
+                return [{"subdominio": sub, "activo": True} for sub in subdominios_con_ip]
+                        
+            subdominios_con_web = []
             
+            # FASE 2: FILTRO HTTP (Pesado)
+            with ThreadPoolExecutor(max_workers=50) as executor:
+                print(f"[+] Sondeando {len(subdominios_con_ip)} subdominios con IP válida por HTTP/HTTPS...")
+                resultados_http = executor.map(sondear_http, subdominios_con_ip)
+                
+                for sub, tiene_web in resultados_http:
+                    if tiene_web:
+                        # Inyectamos exactamente el formato que pide escaner.html
+                        subdominios_con_web.append({
+                            "subdominio": sub,
+                            "activo": True
+                        })
+                        
+            return subdominios_con_web
+                                    
     except subprocess.TimeoutExpired:
         print(f"[-] Subfinder excedió el límite de tiempo.")
     except Exception as e:
@@ -135,6 +189,8 @@ def escaner_seguridad(request):
             if dominio.startswith("www."):
                 dominio = dominio[4:]
             
+            escaneo_profundo = request.POST.get("escaneo_profundo") == "yes"
+
             # 2. Resolver IP y País (Pasando el dominio limpio)
             geo_datos = obtener_datos_ip_dominio(dominio)
             
@@ -168,7 +224,7 @@ def escaner_seguridad(request):
 
             # 4. Ejecutar Subfinder nativo
             print(f"[+] Ejecutando subfinder para {dominio}...")
-            subdominios_encontrados = ejecutar_subfinder(dominio)
+            subdominios_encontrados = ejecutar_subfinder(dominio, escaneo_profundo)
             
             context["resultado_url"] = {
                 "dominio": dominio,
