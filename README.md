@@ -25,20 +25,17 @@ Una web que agrupe varias de las funcionalidades más útiles en cuanto a la seg
 
 ## Cómo ejecutar
 ### Prerrequisitos y máquina(s) de desarrollo/prueba:
-- Sistema Operativo: `Ubuntu 24.04`
+- Sistema Operativo: `Ubuntu 24.04` (Máquina Host). *Nota: La aplicación corre en un contenedor aislado (`python:3.12.3`) que usa debian.*
 - Versión de Docker: `Docker version 29.1.3, build 29.1.3-0ubuntu3~24.04.2`
-- Cualquier otra información de relevancia: `Se recomienda la creación de un superusuario mediante manage.py createsuperuser para manejo de usuarios desde /admin (comportamiento por defecto del gestor de usuarios de Django)`
+- Cualquier otra información de relevancia: `Se recomienda la creación de un superusuario para manejo de usuarios desde /admin.`
 
 ### Secuencia de comandos (docker) para descargar y lanzar la aplicación:
-- `sudo apt install docker && sudo apt install docker-compose-v2`
+- `sudo apt update && sudo apt install docker.io docker-compose-v2`
 - `sudo docker compose up --build`
-
 ---
 
 ## Problemas conocidos
-- Lorem
-- Ipsum
-
-(if any)
+- La API de Virustotal tiene un límite de 4 peticiones por minuto y 500 al día. Esta limitación puede generar una espera infinita por los datos si se hacen peticiones de análisis muy seguidas en el escaneo de URLs/Archivos.
+- Si un dominio cuenta con un gran número de subdominios recopilados por la herramienta subfinder, el proceso de validación de lo mismos por medio de DNS puede ser algo largo y confundirso con el problema previamente mencionado.
 
 ---
