@@ -13,6 +13,7 @@ import dns.resolver
 import requests
 import urllib3
 from concurrent.futures import ThreadPoolExecutor
+import ipaddress
 
 
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
@@ -42,12 +43,11 @@ def verificar_subdominio(subdominio):
 
     # Devolvemos una tupla (subdominio, booleano)
     try:
-        resolver.resolve(subdominio, 'A')
-        
-        return subdominio, True
+        respuesta = resolver.resolve(subdominio, 'A')
+        ip_str = respuesta[0].to_text()
+        return subdominio, True, ip_str
     except Exception:
-
-        return subdominio, False
+        return subdominio, False, None
     
 def sondear_http(subdominio):
     """
@@ -74,7 +74,7 @@ def sondear_http(subdominio):
 
     
 
-def ejecutar_subfinder(dominio, escaneo_profundo):
+def ejecutar_subfinder(dominio, escaneo_profundo, ignorar_internas):
     """ 
     Ejecuta subfinder y verifica la resolución DNS usando concurrencia controlada.
     """
@@ -101,31 +101,55 @@ def ejecutar_subfinder(dominio, escaneo_profundo):
             with ThreadPoolExecutor(max_workers=10) as executor:
                 resultados_dns = executor.map(verificar_subdominio, subdominios_encontrados)
                 
-                for subdominio, activo in resultados_dns:
+                # Ahora desempaquetamos 3 variables
+                for sub, activo, ip in resultados_dns:
                     if activo:
-                        subdominios_con_ip.append(subdominio)
+                        # Guardamos una tupla con el subdominio y su IP
+                        subdominios_con_ip.append((sub, ip))
 
-            # Si NO han pedido escaneo profundo, cortamos aquí y devolvemos los resultados de DNS
-            if not escaneo_profundo:
-                
-                return [{"subdominio": sub, "activo": True} for sub in subdominios_con_ip]
-                        
-            subdominios_con_web = []
+            subdominios_filtrados = []
             
-            #FILTRO HTTP (Pesado)
-            with ThreadPoolExecutor(max_workers=20) as executor:
-                print(f"[+] Sondeando {len(subdominios_con_ip)} subdominios con IP válida por HTTP/HTTPS...")
-                resultados_http = executor.map(sondear_http, subdominios_con_ip)
+            for sub, ip in subdominios_con_ip:
+                es_privada = False
+                try:
+                    es_privada = ipaddress.ip_address(ip).is_private
+                except ValueError:
+                    pass
+            
+                if es_privada and ignorar_internas:
+                    # Lo ignoramos y no lo metemos en la lista limpia
+                    pass 
+                else:
+                    # Es una IP pública (o el usuario quiere ver las privadas), lo guardamos
+                    subdominios_filtrados.append((sub, ip))
+
+            # Si NO han pedido escaneo profundo, cortamos aquí devolviendo la lista YA FILTRADA
+            if not escaneo_profundo:
+                return [{"subdominio": sub, "ip": ip, "activo": True} for sub, ip in subdominios_filtrados]
+                        
+            # FASE 2: FILTRO HTTP (Pesado)
+            subdominios_finales = []
+            
+            # Extraemos solo los textos de la lista limpia para pasárselos a requests
+            subdominios_para_sondear = [sub for sub, ip in subdominios_filtrados]
+
+            with ThreadPoolExecutor(max_workers=25) as executor:
+                print(f"[+] Sondeando {len(subdominios_para_sondear)} subdominios por HTTP/HTTPS...")
+                
+                # Le pasamos únicamente los subdominios que han sobrevivido a todos los filtros
+                resultados_http = executor.map(sondear_http, subdominios_para_sondear)
+                
+                mapa_ips = dict(subdominios_filtrados)
                 
                 for sub, tiene_web in resultados_http:
                     if tiene_web:
-                        # Inyectamos exactamente el formato que pide escaner.html
-                        subdominios_con_web.append({
+                        subdominios_finales.append({
                             "subdominio": sub,
+                            "ip": mapa_ips.get(sub, "Desconocida"),
                             "activo": True
                         })
                         
-            return subdominios_con_web
+            return subdominios_finales
                                     
     except subprocess.TimeoutExpired:
         print(f"[-] Subfinder excedió el límite de tiempo.")
@@ -190,7 +214,9 @@ def escaner_seguridad(request):
             if dominio.startswith("www."):
                 dominio = dominio[4:]
             
+            #Obtenemos las opciones de escaneo profundo e ignorar IPs privadas
             escaneo_profundo = request.POST.get("escaneo_profundo") == "yes"
+            ignorar_internas = request.POST.get("ignorar_internas") == "yes"
 
             # 2. Resolver IP y País (Pasando el dominio limpio)
             geo_datos = obtener_datos_ip_dominio(dominio)
@@ -225,7 +251,7 @@ def escaner_seguridad(request):
 
             # 4. Ejecutar Subfinder nativo
             print(f"[+] Ejecutando subfinder para {dominio}...")
-            subdominios_encontrados = ejecutar_subfinder(dominio, escaneo_profundo)
+            subdominios_encontrados = ejecutar_subfinder(dominio, escaneo_profundo, ignorar_internas)
             
             context["resultado_url"] = {
                 "dominio": dominio,
