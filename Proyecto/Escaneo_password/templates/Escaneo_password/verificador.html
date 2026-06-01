@@ -1,0 +1,200 @@
+{% extends 'Dashboard/base.html' %} 
+
+{% block content %}
+<div class="max-w-5xl mx-auto">
+    <h1 class="text-2xl font-bold mb-1">Verificador de Contraseñas</h1>
+    <p class="text-sm text-slate-400 mb-8">Comprueba si tu contraseña ha sido filtrada en brechas de seguridad</p>
+
+    <div class="bg-[#1e293b] border border-slate-700 rounded-lg p-6 mb-6">
+        <div class="border border-blue-900 bg-blue-900/20 rounded-lg p-4 flex gap-3 mb-6">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="#60a5fa" class="w-5 h-5 flex-shrink-0 mt-0.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" />
+            </svg>
+            <div>
+                <h3 class="text-blue-400 text-sm font-semibold">Privacidad garantizada</h3>
+                <p class="text-blue-500/80 text-xs mt-1">Tu contraseña nunca se envía completa. Se usa el algoritmo k-anonymity para verificar de forma segura a través de la API de Have I Been Pwned.</p>
+            </div>
+        </div>
+
+        <form id="passwordForm" class="space-y-4">
+            {% csrf_token %}
+            <div>
+                <label class="block text-sm text-slate-300 mb-2">Introduce tu contraseña</label>
+                <div class="relative">
+                    <input type="password" id="passwordInput" required
+                           class="w-full bg-[#0f172a] border border-slate-700 rounded-lg p-3 text-white focus:outline-none focus:border-blue-500 transition-colors"
+                           placeholder="••••••••••••">
+                    <button type="button" id="togglePassword" class="absolute right-3 top-3 text-slate-500 hover:text-slate-300">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+            
+            <button type="submit" id="submitBtn" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-3 rounded-lg flex justify-center items-center gap-2 transition-colors">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z" />
+                </svg>
+                Verificar Contraseña
+            </button>
+        </form>
+    </div>
+
+    <div id="resultsContainer" class="hidden">
+        
+        <div id="alertBox" class="bg-[#1e293b] border rounded-lg p-8 mb-6 text-center flex flex-col items-center">
+            <div id="alertIcon" class="w-12 h-12 rounded-full flex items-center justify-center mb-4"></div>
+            <h2 id="alertTitle" class="text-xl font-bold mb-2"></h2>
+            <p id="alertSubtitle" class="text-sm text-slate-400 mb-4"></p>
+            <button id="alertActionBtn" class="hidden font-bold py-2 px-6 rounded text-sm transition-colors"></button>
+        </div>
+
+        <div class="bg-[#1e293b] border border-slate-700 rounded-lg p-6">
+            <h3 class="text-slate-300 font-semibold mb-4 flex items-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5 text-blue-500">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                Recomendaciones de Seguridad
+            </h3>
+            <div class="space-y-3">
+                <div class="border border-slate-700 rounded-lg p-4 flex items-center gap-3">
+                    <div class="w-5 h-5 rounded-full border border-blue-500 flex items-center justify-center flex-shrink-0">
+                        <div class="w-2.5 h-2.5 bg-blue-500 rounded-full"></div>
+                    </div>
+                    <span class="text-sm text-slate-300">Asegúrate de que tus claves tengan al menos 12 caracteres e incluyan letras, números y símbolos.</span>
+                </div>
+                <div class="border border-slate-700 rounded-lg p-4 flex items-center gap-3">
+                    <div class="w-5 h-5 rounded-full border border-blue-500 flex items-center justify-center flex-shrink-0">
+                        <div class="w-2.5 h-2.5 bg-blue-500 rounded-full"></div>
+                    </div>
+                    <span class="text-sm text-slate-300">Activa la autenticación de dos factores (2FA) en todas tus cuentas.</span>
+                </div>
+                <div class="border border-slate-700 rounded-lg p-4 flex items-center gap-3">
+                    <div class="w-5 h-5 rounded-full border border-blue-500 flex items-center justify-center flex-shrink-0">
+                        <div class="w-2.5 h-2.5 bg-blue-500 rounded-full"></div>
+                    </div>
+                    <span class="text-sm text-slate-300">Utiliza un gestor de contraseñas para generar contraseñas únicas.</span>
+                </div>
+                <div class="border border-slate-700 rounded-lg p-4 flex items-center gap-3">
+                    <div class="w-5 h-5 rounded-full border border-blue-500 flex items-center justify-center flex-shrink-0">
+                        <div class="w-2.5 h-2.5 bg-blue-500 rounded-full"></div>
+                    </div>
+                    <span class="text-sm text-slate-300">Nunca reutilices contraseñas entre diferentes servicios.</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    //ver u ocultar contraseña
+    document.getElementById('togglePassword').addEventListener('click', function() {
+        const input = document.getElementById('passwordInput');
+        input.type = input.type === 'password' ? 'text' : 'password';
+    });
+
+    //cifrado SHA-1 local
+    async function sha1(string) {
+        const buffer = new TextEncoder("utf-8").encode(string);
+        const hash = await crypto.subtle.digest("SHA-1", buffer);
+        return Array.from(new Uint8Array(hash))
+            .map(b => b.toString(16).padStart(2, "0"))
+            .join("");
+    }
+
+    //pillar formulario
+    document.getElementById('passwordForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        
+        const pwd = document.getElementById('passwordInput').value;
+        const btn = document.getElementById('submitBtn');
+        if (!pwd) return;
+
+        //carga
+        btn.innerHTML = '<svg class="animate-spin h-5 w-5 mr-3" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> Comprobando...';
+        btn.disabled = true;
+
+        //k-Anonymity
+        const fullHash = (await sha1(pwd)).toUpperCase();
+        const prefix = fullHash.substring(0, 5);
+        const suffix = fullHash.substring(5);
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+        const resultsContainer = document.getElementById('resultsContainer');
+        const alertBox = document.getElementById('alertBox');
+        const alertIcon = document.getElementById('alertIcon');
+        const alertTitle = document.getElementById('alertTitle');
+        const alertSubtitle = document.getElementById('alertSubtitle');
+        const alertActionBtn = document.getElementById('alertActionBtn');
+
+        //limpiar
+        resultsContainer.classList.add('hidden');
+        alertActionBtn.classList.add('hidden');
+
+        try {
+            const response = await fetch("{% url 'Escaneo_password:verificar_contrasena' %}", {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+                body: JSON.stringify({ prefix: prefix, suffix: suffix })
+            });
+
+            let data;
+            try {
+                data = await response.json();
+            } catch (jsonErr) {
+                throw new Error('La respuesta del servidor no tiene un formato válido.');
+            }
+
+            // Si la respuesta HTTP no es un código 200
+            if (!response.ok) {
+                throw new Error(data.message || `Error del servidor (Código ${response.status})`);
+            }
+            
+            resultsContainer.classList.remove('hidden');
+
+            if (data.compromised) {
+                //ROJO (Vulnerada)
+                alertBox.className = 'bg-[#1e293b] border border-red-900 rounded-lg p-8 mb-6 text-center flex flex-col items-center';
+                alertIcon.className = 'w-14 h-14 bg-red-600 rounded-full flex items-center justify-center mb-4 text-white';
+                alertIcon.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-8 h-8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>';
+                alertTitle.className = 'text-2xl font-bold mb-2 text-red-500';
+                alertTitle.textContent = 'Altamente comprometida';
+                alertSubtitle.innerHTML = `Esta contraseña ha aparecido en <strong class="text-white">${data.count.toLocaleString('es-ES')}</strong> brechas de seguridad`;
+                alertActionBtn.className = 'bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-6 rounded mt-4 transition-colors';
+                alertActionBtn.textContent = '¡CAMBIA ESTA CONTRASEÑA INMEDIATAMENTE!';
+                alertActionBtn.classList.remove('hidden');
+            } else {
+                //VERDE (Segura)
+                alertBox.className = 'bg-[#1e293b] border border-green-900 rounded-lg p-8 mb-6 text-center flex flex-col items-center';
+                alertIcon.className = 'w-14 h-14 bg-green-600 rounded-full flex items-center justify-center mb-4 text-white';
+                alertIcon.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-8 h-8"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>';
+                alertTitle.className = 'text-2xl font-bold mb-2 text-green-500';
+                alertTitle.textContent = 'Contraseña Segura';
+                alertSubtitle.innerHTML = `¡Buenas noticias! Esta contraseña no ha aparecido en ninguna base de datos filtrada conocida.`;
+            }
+
+        } catch (error) {
+            //Error de red o interno
+            resultsContainer.classList.remove('hidden');
+            alertBox.className = 'bg-[#1e293b] border border-amber-900 rounded-lg p-8 mb-6 text-center flex flex-col items-center';
+            alertIcon.className = 'w-14 h-14 bg-amber-600 rounded-full flex items-center justify-center mb-4 text-white';
+            alertIcon.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-8 h-8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>';
+            alertTitle.className = 'text-2xl font-bold mb-2 text-amber-500';
+            alertTitle.textContent = 'Error de Verificación';
+            
+            if (error.message.includes('Failed to fetch')) {
+                alertSubtitle.innerHTML = 'No se ha podido enviar la solicitud al servidor. Por favor, comprueba tu conexión local a internet.';
+            } else {
+                alertSubtitle.innerHTML = error.message;
+            }
+            
+        } finally {
+            //Volver a habilitar boton
+            btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z" /></svg> Verificar Contraseña`;
+            btn.disabled = false;
+        }
+    });
+</script>
+{% endblock %}

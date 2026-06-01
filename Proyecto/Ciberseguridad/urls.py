@@ -24,4 +24,6 @@ urlpatterns = [
     path('usuarios/', include('Usuarios.urls')),
     path('', lambda request: redirect('Dashboard:dashboard')), 
     path('escaner-ip/', include('Escaneo_IPs.urls')),
+    path('escaner-url/', include('Analisis_URLs_ARCHIVOs.urls')),
+    path('verificar-contrasena/', include('Escaneo_password.urls')),
 ]
