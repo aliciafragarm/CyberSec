@@ -6,10 +6,15 @@ ENV PYTHONUNBUFFERED=1
 WORKDIR /app
 
 RUN apt-get update \
-    && apt-get install -y nmap golang-go \
-    && go install -v github.com/projectdiscovery/subfinder/v2/cmd/subfinder@latest \
+    && apt-get install -y nmap wget unzip \
+    && wget https://github.com/projectdiscovery/subfinder/releases/download/v2.6.6/subfinder_2.6.6_linux_amd64.zip \
+    && unzip subfinder_2.6.6_linux_amd64.zip -d /usr/local/bin/ \
+    && rm subfinder_2.6.6_linux_amd64.zip \
+    && apt-get remove -y wget unzip \
+    && apt-get autoremove -y \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
+
 
 COPY requirements.txt /app/
 RUN pip install --no-cache-dir -r requirements.txt
