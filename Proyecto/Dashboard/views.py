@@ -87,8 +87,11 @@ def index(request):
                     "severidad": severidad
                 })
         except Exception as e:
-            return JsonResponse({"error": str(e)}, status=500)
-        cache.set('mis_cves_cacheados', lista_cves, timeout=3600) # Guardamos en cache durante 1 hora (3600 segundos)    
+            print(f"Error al conectar con la API: {e}")
+            lista_cves = [] 
+            
+        if lista_cves: #solo guardamos en caché si lista no está vacía
+            cache.set('mis_cves_cacheados', lista_cves, timeout=3600)    
     
     filtro_actual= request.GET.get("orden", "fecha_desc") # Obtenemos el filtro de ordenación seleccionado por el usuario (Por defecto, fecha_desc)
         
