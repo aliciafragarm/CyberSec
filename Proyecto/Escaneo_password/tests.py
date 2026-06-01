@@ -1,10 +1,35 @@
-from django.test import TestCase, RequestFactory
+from django.test import TestCase, RequestFactory, tag
 from django.urls import reverse
 from django.contrib.auth.models import User
 from unittest.mock import patch, MagicMock
 import requests
 import json
 from .views import verificar_contrasena
+
+
+class HIBPIntegrationTestCase(TestCase):
+    
+    @tag('integracion')
+    def test_hibp_api_responde_correctamente(self):
+        """
+        Prueba que la API real de HaveIBeenPwned está levantada
+        y devuelve la estructura de texto plano esperada (hashes y conteos).
+        """
+
+        prefix = "5BAA6"
+        url = f"https://api.pwnedpasswords.com/range/{prefix}"
+        headers = {'User-Agent': 'CyberSec-Platform-Client'}
+
+        respuesta = requests.get(url, headers=headers)
+
+        self.assertEqual(respuesta.status_code, 200)
+        
+        #comprobamos que contiene los dos puntos (de hash:conteo)
+        self.assertIn(':', respuesta.text)
+        
+        #comprobamos que nos ha devuelto un bloque de datos (al menos 100 caracteres)
+        self.assertTrue(len(respuesta.text) > 100)
+
 
 class VerificarContrasenaTests(TestCase):
     def setUp(self):

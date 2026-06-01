@@ -1,4 +1,4 @@
-from django.test import TestCase, Client
+from django.test import TestCase, Client, tag
 from django.urls import reverse, resolve
 from django.contrib.auth import get_user_model
 from unittest.mock import patch, MagicMock
@@ -7,6 +7,43 @@ import socket
 import requests
 
 from Ciberseguridad import settings as ciber_settings
+
+
+class AbuseIPDBIntegrationTestCase(TestCase):
+    
+    @tag('integracion')
+    def test_abuseipdb_api_responde_correctamente(self):
+        """
+        Prueba que la API real de AbuseIPDB acepta nuestra Key
+        y devuelve la estructura JSON esperada.
+        """
+        url = 'https://api.abuseipdb.com/api/v2/check'
+        querystring = {
+            'ipAddress': '8.8.8.8',
+            'maxAgeInDays': '90'
+        }
+        headers = {
+            'Accept': 'application/json',
+            'Key': ciber_settings.ABUSEIPDB_KEY
+        }
+
+        respuesta = requests.get(url, headers=headers, params=querystring)
+
+        #Verificamos la conexión
+        self.assertEqual(respuesta.status_code, 200)
+        
+        datos_json = respuesta.json()
+
+        #verificamos que el JSON tiene la estructura principal data
+        self.assertIn('data', datos_json)
+        
+        #verificamos que los campos clave existen dentro de data
+        data = datos_json['data']
+        self.assertEqual(data['ipAddress'], '8.8.8.8')
+        self.assertIn('abuseConfidenceScore', data)
+        self.assertIn('countryCode', data)
+
+
 
 User = get_user_model()
 
@@ -69,7 +106,7 @@ class EscaneoIndividualTest(TestCase):
             'ports': '80,443'
         }
         
-        ciber_settings.AbuseIPDB_KEY = 'fake_key'
+        ciber_settings.ABUSEIPDB_KEY = 'fake_key'
 
     def test_error_usuario_ip_vacia(self):
         datos = self.datos_base.copy()

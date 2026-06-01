@@ -194,7 +194,7 @@ def escaner_view(request):
                         'categorias': ['Sin datos']
                     }
 
-                    ABUSEIPDB_API_KEY = getattr(settings, 'AbuseIPDB_KEY', None)
+                    ABUSEIPDB_API_KEY = getattr(settings, 'ABUSEIPDB_KEY', None)
                     dominio_detectado = ""
 
                     if ABUSEIPDB_API_KEY:

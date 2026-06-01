@@ -18,7 +18,7 @@ import ipaddress
 
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
-VT_API_KEY = settings.VirusTotal_KEY
+VT_API_KEY = settings.VIRUSTOTAL_KEY
 
 def obtener_datos_ip_dominio(dominio):
     """ Resuelve la IP de forma nativa por DNS y busca el país vía API """
